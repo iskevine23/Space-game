@@ -11,9 +11,11 @@
     "start": "node server/index.mjs",
     "preview": "node server/index.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-core.mjs && node scripts/smoke.mjs",
+    "test": "node scripts/test-core.mjs && node scripts/smoke.mjs && node scripts/test-http.mjs",
     "test:core": "node scripts/test-core.mjs",
-    "test:ui": "node scripts/smoke.mjs"
+    "test:ui": "node scripts/smoke.mjs",
+    "test:http": "node scripts/test-http.mjs",
+    "build:client": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -34,6 +36,10 @@
     "jsdom": "^25.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

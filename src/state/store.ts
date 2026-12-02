@@ -325,6 +325,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   applyRemote: (state) => {
+    // A broadcast can still be in flight after leaveRoom(); without this guard
+    // it would restore the room the player just left.
+    if (!get().net) return;
     const prev = get().room;
     set({ room: state });
     if (state.phase === 'debrief' || state.sim?.status === 'failed' || state.sim?.status === 'complete') {
