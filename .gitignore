@@ -1,0 +1,9 @@
+node_modules/
+dist/
+server/game.bundle.mjs
+server/*.log
+.data/
+*.local
+.DS_Store
+.vite/
+*.tsbuildinfo
