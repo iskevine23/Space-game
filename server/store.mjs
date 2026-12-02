@@ -188,6 +188,21 @@ export async function listScores(opts = {}) {
   return fileListScores(opts);
 }
 
+/**
+ * Connectivity self-check for /api/health?probe=1. Reports whether the durable
+ * driver can actually reach its schema, which is the difference between
+ * "configured" and "working".
+ */
+export async function probe() {
+  if (!isDurable) return { driver: driverName, reachable: true, detail: 'local file driver' };
+  try {
+    const rows = await sb('scores?select=id&limit=1');
+    return { driver: driverName, reachable: true, detail: `read ok (${rows?.length ?? 0} rows sampled)` };
+  } catch (err) {
+    return { driver: driverName, reachable: false, status: err.status ?? null, detail: String(err.message).slice(0, 400) };
+  }
+}
+
 export async function addScore(entry) {
   if (isDurable) return sbAddScore(entry);
   const list = fileScores();

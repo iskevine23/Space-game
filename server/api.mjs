@@ -32,14 +32,17 @@ const str = (v, n) => String(v ?? '').slice(0, n);
 /* ------------------------------------------------------------------ */
 /* Health                                                              */
 /* ------------------------------------------------------------------ */
-export async function health() {
-  return ok({
+export async function health(query = {}) {
+  const body = {
     ok: true,
     storage: store.driverName,
     durable: store.isDurable,
     // Tells the client which team transport this deployment can offer.
     transports: process.env.MC_HTTP_ONLY === '1' ? ['http'] : ['ws', 'http'],
-  });
+  };
+  // Opt-in connectivity check: configured is not the same as working.
+  if (query.probe === '1') body.probe = await store.probe();
+  return ok(body);
 }
 
 /* ------------------------------------------------------------------ */
@@ -228,7 +231,7 @@ export async function roomCommand(msg) {
 export async function route(method, pathname, query, body) {
   const p = pathname.replace(/^\/api/, '').replace(/\/+$/, '') || '/';
   if (method === 'GET') {
-    if (p === '/health') return health();
+    if (p === '/health') return health(query);
     if (p === '/leaderboard') return getLeaderboard(query);
     if (p === '/challenge/daily') return getDailyChallenge();
     if (p.startsWith('/challenge/')) return getChallenge(decodeURIComponent(p.slice(11)));
