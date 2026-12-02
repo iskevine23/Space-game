@@ -164,11 +164,14 @@ src/core/          pure TypeScript, zero React/DOM — the entire game
   challenge.ts     daily + custom competitive challenges, self-describing codes
   share.ts         design codes, local saves, leaderboard fallback
 
-src/state/         zustand store + WebSocket client
+src/state/         zustand store + team client (WebSocket or HTTP poll)
 src/ui/            design system, orbit diagram, spacecraft schematic, resource bar, crew panel, modals
 src/screens/       Home, Workspace (+ 7 phase panels), Flight deck, Debrief
 
-server/index.mjs   Express + ws: static client, team rooms, challenge boards, persistent leaderboard
+server/index.mjs   Express + ws: static client, team rooms, WebSocket transport
+server/api.mjs     runtime-agnostic HTTP handlers (shared by Express and Vercel)
+server/store.mjs   storage drivers: Supabase (durable) or local file
+api/[...route].mjs Vercel serverless entry point → server/api.mjs
 scripts/           build-server (esbuild bundle of src/core), dev launcher, tests
 ```
 
@@ -179,15 +182,73 @@ actions to the server, which applies them and broadcasts the new state.
 The flight simulation uses a seeded `mulberry32` PRNG, so a mission is reproducible and every teammate sees the same
 anomalies. Re-flying the same design uses a new seed — robustness means succeeding across many flights, not one lucky one.
 
-### Preview / deployment notes
+### Two team transports
 
-- The server binds `0.0.0.0` and sets no host allowlist or frame-blocking headers, so it works behind a proxy.
-- The browser client uses **relative URLs** for both `/api` and `/ws` — no `localhost` anywhere in browser code.
-- `PORT` env var overrides the port (default 3000).
-- The leaderboard persists to `.data/leaderboard.json` (git-ignored). If the server is unreachable the client falls
-  back to a local leaderboard, so the game never breaks.
-- Challenge endpoints: `GET /api/challenge/daily`, `GET /api/challenge/:code`. Scores post to `/api/leaderboard`
-  with an optional `challengeCode`; the global board and per-challenge boards read from the same store.
+Team play needs a server, but not every host can hold a socket open:
+
+| Transport | Used on | How it works |
+|---|---|---|
+| **WebSocket** | long-lived Node server (`npm start`) | server pushes each new state instantly |
+| **HTTP poll** | serverless (Vercel) | client posts actions and polls ~1.2 s |
+
+`GET /api/health` advertises which transports a deployment offers, and the client picks automatically — so the same
+build works on a laptop, behind the Arena preview proxy, and on Vercel. Append `?transport=http` to force the
+serverless path anywhere. Both transports drive the **same reducer and the same room store**, so rules, role
+ownership and scoring never diverge.
+
+Room writes use optimistic concurrency (a compare-and-swap on a monotonic `version`), so two crew members editing at
+once both land instead of one silently overwriting the other. The client deduplicates on that store `version`, not on
+`design.revision` — some actions, such as renaming a crew member, intentionally leave the design revision untouched.
+
+### Storage
+
+`server/store.mjs` picks a driver from the environment:
+
+- **Supabase** when `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` are set — durable, shared by every visitor.
+- **Local file** otherwise — `.data/leaderboard.json` (git-ignored) plus in-memory rooms.
+
+If the server is unreachable the client falls back to a local leaderboard, so the game never breaks.
+
+Game tables live in a dedicated **`mission_control` Postgres schema**, never in `public`, so the game can share a
+Supabase project with another application without touching its tables. RLS is enabled and `anon`/`authenticated`
+have **no grants**: only the server-side `service_role` key can read or write. That key is never sent to the browser.
+
+```sql
+mission_control.scores   -- leaderboard, indexed for global + per-challenge ranking
+mission_control.rooms    -- team room state (jsonb) + presence + version
+mission_control.prune_rooms(interval)  -- drops rooms idle > 6 h
+```
+
+Apply `supabase/migrations/0001_mission_control.sql` to your own project, then expose the schema to PostgREST:
+
+```sql
+alter role authenticator set pgrst.db_schemas = 'public, graphql_public, mission_control';
+notify pgrst, 'reload config';
+```
+
+### Deployment
+
+**Vercel (public URL).** `vercel.json` builds the client to `dist` and serves `api/[...route].mjs` as a serverless
+function. Set `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` and `MC_HTTP_ONLY=1` in the project's environment variables.
+Serverless cannot hold WebSockets, so `MC_HTTP_ONLY` makes the server advertise the HTTP transport only.
+
+**Any Node host.** `npm run build && npm start` serves client, API and WebSocket on `PORT` (default 3000). It binds
+`0.0.0.0`, sets no host allowlist and no frame-blocking headers, so it works behind a proxy. Set the Supabase variables
+to make standings durable there too.
+
+The browser uses **relative URLs** throughout — no `localhost` in browser code.
+
+### API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | storage driver + available team transports |
+| `GET /api/leaderboard` | global board; filter `?scenario=&difficulty=&challenge=` |
+| `POST /api/leaderboard` | submit a score (optional `challengeCode`) |
+| `GET /api/challenge/daily` | today's shared challenge + its standings |
+| `GET /api/challenge/:code` | decode a challenge code + its standings |
+| `GET /api/rooms/:code` | room preview for the join screen |
+| `POST /api/room` | HTTP team transport: `create`, `join`, `action`, `poll`, `leave` |
 
 ---
 
