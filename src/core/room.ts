@@ -3,6 +3,7 @@ import { defaultDesign, derive, defaultMissionName, PHASE_ORDER } from './derive
 import { createSim, advance, resolveEvent } from './simulation';
 import { buildReport } from './scoring';
 import { ROLES, PLAYER_COLORS, scenarioById } from './scenarios';
+import type { Challenge } from './challenge';
 import { instrumentById, partById } from './hardware';
 
 export const DESIGN_PHASES: Phase[] = ['brief', 'orbit', 'bus', 'payload', 'ops', 'review'];
@@ -36,14 +37,22 @@ export function createRoom(opts: {
   difficulty?: Design['difficulty'];
   sandbox?: boolean;
   design?: Design;
+  challenge?: Challenge | null;
 }): RoomState {
-  const scenarioId = opts.scenarioId ?? 'wildfire';
-  const design = opts.design ?? defaultDesign(scenarioId, opts.difficulty ?? 'cadet');
+  const challenge = opts.challenge ?? null;
+  const scenarioId = challenge?.scenarioId ?? opts.scenarioId ?? 'wildfire';
+  const difficulty = challenge?.difficulty ?? opts.difficulty ?? 'cadet';
+  const design = opts.design ?? defaultDesign(scenarioId, difficulty);
+  if (challenge) {
+    design.scenarioId = challenge.scenarioId;
+    design.difficulty = challenge.difficulty;
+  }
   if (!design.missionName) design.missionName = defaultMissionName(design.scenarioId);
   return {
     code: opts.code ?? makeRoomCode(),
     mode: opts.mode,
-    sandbox: opts.sandbox ?? false,
+    sandbox: challenge ? false : (opts.sandbox ?? false),
+    challenge,
     hostId: opts.playerId,
     players: [makePlayer(opts.playerId, opts.playerName, 0, true)],
     phase: 'brief',
@@ -194,6 +203,7 @@ export function applyAction(state: RoomState, action: Action): RoomState {
     case 'patchDesign': {
       if (flying) return state;
       const patch = { ...action.patch };
+      if (state.challenge && (patch.scenarioId !== undefined || patch.difficulty !== undefined)) return state;
       if (patch.orbitId !== undefined && !canEdit(state, player.id, 'orbit')) return state;
       if (patch.launcherId !== undefined && !canEdit(state, player.id, 'orbit')) return state;
       if (patch.scenarioId !== undefined && !canEdit(state, player.id, 'orbit')) return state;
@@ -294,7 +304,7 @@ export function applyAction(state: RoomState, action: Action): RoomState {
       if (!isHost && state.mode === 'team') return state;
       const derived = derive(state.design, state.sandbox);
       if (!derived.ready) return state;
-      const sim = createSim(state.design, derived);
+      const sim = createSim(state.design, derived, state.challenge ? state.challenge.seed : undefined);
       return {
         ...state,
         phase: 'flight',
@@ -341,9 +351,16 @@ export function applyAction(state: RoomState, action: Action): RoomState {
       return {
         ...state,
         phase: 'flight',
-        sim: createSim(state.design, derived),
+        sim: createSim(state.design, derived, state.challenge ? state.challenge.seed : undefined),
         report: null,
-        chat: [...state.chat, systemMessage('Mission reset. Flying the same design again with a new random seed.')],
+        chat: [
+          ...state.chat,
+          systemMessage(
+            state.challenge
+              ? 'Mission reset. Challenge seed is fixed, so conditions are identical.'
+              : 'Mission reset. Flying the same design again with a new random seed.',
+          ),
+        ],
         revision: state.revision + 1,
       };
     }
@@ -361,9 +378,14 @@ export function applyAction(state: RoomState, action: Action): RoomState {
 
     case 'loadDesign': {
       if (!isHost && state.mode === 'team') return state;
+      const loaded = { ...action.design };
+      if (state.challenge) {
+        loaded.scenarioId = state.challenge.scenarioId;
+        loaded.difficulty = state.challenge.difficulty;
+      }
       return {
         ...invalidate(state),
-        design: { ...action.design },
+        design: loaded,
         phase: 'review',
         sim: null,
         report: null,

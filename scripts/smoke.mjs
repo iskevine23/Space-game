@@ -293,6 +293,83 @@ state().leaveRoom();
 await wait(400);
 assert(state().room === null && state().netStatus === 'offline', 'leaving closes the socket and returns home');
 
+/* ---------- competitive challenge ---------- */
+console.log('\n  — challenge mode —');
+const core = await import(`file://${path.join(root, 'server/game.bundle.mjs')}`);
+const daily = core.dailyChallenge();
+assert(txt().includes('Competitive challenge'), 'challenge card shown on the launch pad');
+assert(txt().includes(daily.code), `today's challenge code displayed: ${daily.code}`);
+
+await click('Play this challenge');
+await wait(600);
+const croom = state().room;
+assert(croom?.challenge?.code === daily.code, 'challenge mission started');
+assert(croom.design.scenarioId === daily.scenarioId, 'challenge objective applied');
+assert(croom.sandbox === false, 'sandbox disabled in a challenge');
+
+// the objective is locked in the UI
+const scenarioBtns = [...document.querySelectorAll('button.select-card')].filter((b) =>
+  core.SCENARIOS.some((sc) => (b.textContent || '').includes(sc.name)),
+);
+const offObjective = scenarioBtns.filter((b) => !(b.textContent || '').includes(core.scenarioById(daily.scenarioId).name));
+assert(offObjective.length > 0 && offObjective.every((b) => b.disabled), 'other scenarios are disabled during a challenge');
+assert(txt().includes('objective locked'), 'locked-objective notice shown');
+
+// fly the challenge to completion with the baseline so it is launchable
+state().dispatch({ type: 'loadDesign', design: core.suggestBaseline(daily.scenarioId, daily.difficulty) });
+await wait(300);
+state().dispatch({ type: 'startMission' });
+await wait(500);
+assert(state().room.sim.seed === daily.seed, 'flight uses the fixed challenge seed');
+
+guard = 0;
+while (guard++ < 400) {
+  const s = state();
+  const sim = s.room?.sim;
+  if (!sim || sim.status === 'complete' || sim.status === 'failed') break;
+  if (sim.pendingEvent && !sim.pendingEvent.resolved) {
+    const def = core.eventById(sim.pendingEvent.defId);
+    const opt = def.options.find((o) => !o.requiresReserve || sim.reserveM >= o.costM) ?? def.options[0];
+    s.dispatch({ type: 'resolveEvent', optionId: opt.id });
+  } else {
+    s.dispatch({ type: 'advance', months: 1 });
+  }
+  await wait(3);
+}
+await wait(700);
+assert(state().room.phase === 'debrief', 'challenge mission reached its debrief');
+assert(txt().includes(`challenge ${daily.code}`), 'debrief shows the challenge badge');
+assert(txt().includes(`Challenge ${daily.code} standings`), 'debrief shows the challenge leaderboard');
+
+// re-fly keeps the seed
+const seedBefore = state().room.sim.seed;
+state().dispatch({ type: 'restart' });
+await wait(400);
+assert(state().room.sim.seed === seedBefore, 're-flying a challenge keeps conditions identical');
+
+// create a custom challenge code from the share dialog
+state().setModal('share');
+await wait(250);
+assert(txt().includes('Challenge another crew'), 'challenge creation offered in the share dialog');
+await click('Create challenge code');
+await wait(200);
+// read the code from its own element, not from concatenated page text
+const codeEl = [...document.querySelectorAll('div')].find((el) =>
+  /^C[0-9A-Z]{2}-[0-9A-Z]{1,7}$/.test((el.textContent || '').trim()),
+);
+const customCode = codeEl ? codeEl.textContent.trim() : undefined;
+assert(Boolean(customCode), `custom challenge code generated: ${customCode}`);
+assert(core.challengeFromCode(customCode) !== null, 'generated code is valid and self-describing');
+state().setModal(null);
+await wait(150);
+
+// entering a custom code loads that exact challenge
+state().leaveRoom();
+await wait(500);
+const loaded = state().enterChallengeCode(customCode);
+assert(loaded !== null && loaded.code === customCode, 'challenge code entry parses a custom code');
+assert(state().enterChallengeCode('D261399') === null, 'an invalid date code is rejected in the UI');
+
 console.log(`\n${errors.length === 0 ? '✅ PASS' : '⚠️  PASS with console errors'} — ${errors.length} console error(s)\n`);
 if (errors.length) {
   errors.slice(0, 10).forEach((e) => console.log('   -', e.slice(0, 240)));

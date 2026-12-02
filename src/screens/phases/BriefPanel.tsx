@@ -31,6 +31,18 @@ export function BriefPanel() {
             </button>
           }
         />
+        {room.challenge && (
+          <div className="panel-flat p-3 mb-3 border-amber-500/35">
+            <div className="text-[12.5px] font-semibold text-amber-200">
+              🏆 Challenge {room.challenge.code} — objective locked
+            </div>
+            <p className="text-[11.5px] text-slate-300 mt-1 leading-relaxed">
+              Every crew flying this challenge gets the same scenario, the same budget and the same random seed
+              ({room.challenge.seed}). You may change everything about the spacecraft, the orbit, the launcher and the
+              operations plan — that is the competition. Sandbox is disabled.
+            </p>
+          </div>
+        )}
         <Owned area="orbit">
           <div className="grid sm:grid-cols-2 2xl:grid-cols-3 gap-2.5">
             {SCENARIOS.map((s) => {
@@ -40,6 +52,7 @@ export function BriefPanel() {
                   key={s.id}
                   className="select-card"
                   data-active={active}
+                  disabled={Boolean(room.challenge) && !active}
                   onClick={() => dispatch({ type: 'patchDesign', patch: { scenarioId: s.id } })}
                 >
                   <div className="flex items-start gap-2.5">

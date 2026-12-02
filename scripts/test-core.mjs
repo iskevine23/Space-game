@@ -7,6 +7,7 @@ import {
   SCENARIOS, DIFFICULTIES, suggestBaseline, defaultDesign, derive, autoFly, buildReport,
   createRoom, applyAction, joinRoom, allReady, encodeDesign, decodeDesign, INSTRUMENTS,
   BUS_PARTS, ORBITS, LAUNCHERS, EVENTS, instrumentEffects,
+  dailyChallenge, makeChallenge, challengeFromCode, dayKeyUTC, createSim, advance,
 } from '../server/game.bundle.mjs';
 
 let pass = 0;
@@ -178,6 +179,74 @@ const sandboxD = suggestBaseline('cosmic', 'director');
 const sandboxDv = derive(sandboxD, true);
 check(sandboxDv.budgetM > 10000, 'sandbox removes the budget constraint');
 check(sandboxDv.blockers === 0 || sandboxDv.checks.filter((c) => c.id === 'budget').every((c) => c.status === 'pass'), 'sandbox never fails on budget');
+
+/* ---------- 9. competitive challenges ---------- */
+const today = dailyChallenge(new Date('2026-12-02T12:00:00Z'));
+check(today.code === 'D261202', `daily code is date-derived (${today.code})`);
+check(today.daily === true && today.dayKey === '2026-12-02', 'daily challenge carries its UTC day key');
+const sameDay = dailyChallenge(new Date('2026-12-02T23:59:00Z'));
+check(sameDay.code === today.code && sameDay.seed === today.seed && sameDay.scenarioId === today.scenarioId,
+  'everyone on the same UTC day gets an identical challenge');
+const nextDay = dailyChallenge(new Date('2026-12-03T00:01:00Z'));
+check(nextDay.code !== today.code && nextDay.seed !== today.seed, 'the challenge rotates the next day');
+check(challengeFromCode(today.code)?.seed === today.seed, 'a daily code reconstructs the exact challenge');
+check(challengeFromCode('d261202')?.code === today.code, 'daily codes are case-insensitive');
+check(challengeFromCode('D261399') === null, 'an impossible date is rejected');
+check(challengeFromCode('D2612') === null, 'a malformed daily code is rejected');
+check(challengeFromCode('C91-ABC') === null, 'an out-of-range scenario index is rejected');
+check(challengeFromCode('nonsense') === null, 'garbage challenge codes are rejected');
+
+// every scenario/difficulty pair round-trips through a custom code
+for (const sc of SCENARIOS) {
+  for (const df of DIFFICULTIES) {
+    const c = makeChallenge(sc.id, df.id, 987654321);
+    const back = challengeFromCode(c.code);
+    check(back !== null, `${sc.id}/${df.id} custom challenge code decodes`);
+    check(back.scenarioId === sc.id && back.difficulty === df.id && back.seed === 987654321,
+      `${sc.id}/${df.id} custom challenge round-trips exactly`);
+  }
+}
+
+// the challenge locks the objective and fixes the seed
+const ch = makeChallenge('lunar-ice', 'engineer', 424242);
+let cRoom = createRoom({ mode: 'solo', playerId: 'h', playerName: 'Host', challenge: ch, code: 'CHAL1' });
+check(cRoom.design.scenarioId === 'lunar-ice' && cRoom.design.difficulty === 'engineer', 'challenge forces scenario and difficulty');
+check(cRoom.challenge?.seed === 424242, 'challenge seed stored on the room');
+const blocked = applyAction(cRoom, { type: 'patchDesign', playerId: 'h', patch: { scenarioId: 'wildfire' } });
+check(blocked.design.scenarioId === 'lunar-ice', 'the objective cannot be changed inside a challenge');
+const blockedDiff = applyAction(cRoom, { type: 'patchDesign', playerId: 'h', patch: { difficulty: 'cadet' } });
+check(blockedDiff.design.difficulty === 'engineer', 'the difficulty cannot be changed inside a challenge');
+const orbitOk = applyAction(cRoom, { type: 'patchDesign', playerId: 'h', patch: { orbitId: 'lunar' } });
+check(orbitOk.design.orbitId === 'lunar', 'the spacecraft design is still freely editable in a challenge');
+
+const chDesign = suggestBaseline('lunar-ice', 'engineer');
+const chDerived = derive(chDesign, false);
+const ready = applyAction(cRoom, { type: 'loadDesign', playerId: 'h', design: chDesign });
+const launched = applyAction(ready, { type: 'startMission', playerId: 'h' });
+check(launched.sim?.seed === 424242, 'launch uses the fixed challenge seed');
+const reflew = applyAction({ ...launched, sim: { ...launched.sim, status: 'complete' } }, { type: 'restart', playerId: 'h' });
+check(reflew.sim?.seed === 424242, 're-flying a challenge keeps the identical seed');
+
+// two crews, different designs, identical seed -> identical anomaly stream when designs match
+const s1 = createSim(chDesign, chDerived, ch.seed);
+const s2 = createSim(chDesign, chDerived, ch.seed);
+let a1 = s1, a2 = s2;
+for (let i = 0; i < 12; i++) {
+  a1 = advance(chDesign, chDerived, a1, 1, 1).sim;
+  a2 = advance(chDesign, chDerived, a2, 1, 1).sim;
+}
+check(JSON.stringify(a1.log) === JSON.stringify(a2.log), 'the same seed produces an identical mission history');
+
+// a non-challenge mission still gets a fresh seed on re-fly
+const free = createRoom({ mode: 'solo', playerId: 'h', playerName: 'H', design: chDesign, code: 'FREE1' });
+const freeLaunch = applyAction(free, { type: 'startMission', playerId: 'h' });
+check(freeLaunch.challenge === null, 'a normal mission has no challenge attached');
+check(typeof freeLaunch.sim?.seed === 'number' && freeLaunch.sim.seed > 0, 'a normal mission gets a random seed');
+
+// sandbox is disabled inside a challenge
+const sandboxChallenge = createRoom({ mode: 'solo', playerId: 'h', playerName: 'H', challenge: ch, sandbox: true, code: 'CHAL2' });
+check(sandboxChallenge.sandbox === false, 'sandbox cannot be combined with a competitive challenge');
+console.log(`  challenges: daily ${today.code} → ${today.scenarioId}/${today.difficulty}, custom codes round-trip for all ${SCENARIOS.length * DIFFICULTIES.length} combinations`);
 
 /* ---------- report ---------- */
 console.log(`\n  ${pass} assertions passed, ${failures.length} failed`);

@@ -6,6 +6,8 @@ import { localIdentity, localLeaderboard, localSaves, encodeDesign, decodeDesign
 import type { SavedDesign } from '../core/share';
 import { suggestBaseline, defaultMissionName } from '../core/derive';
 import { scenarioById } from '../core/scenarios';
+import { challengeFromCode } from '../core/challenge';
+import type { Challenge } from '../core/challenge';
 import { NetClient } from './net';
 
 const ROOM_KEY = 'mission-control.solo.v1';
@@ -49,6 +51,11 @@ interface AppState {
 
   setIdentity: (name: string) => void;
   startSolo: (scenarioId: string, difficulty: Difficulty, sandbox: boolean, baseline: boolean) => void;
+  startChallenge: (challenge: Challenge, baseline: boolean) => void;
+  createChallengeTeam: (challenge: Challenge) => Promise<void>;
+  enterChallengeCode: (code: string) => Challenge | null;
+  challengeBoard: LeaderboardEntry[];
+  refreshChallengeBoard: (code: string) => Promise<void>;
   resumeSolo: () => boolean;
   createTeam: (scenarioId: string, difficulty: Difficulty, sandbox: boolean) => Promise<void>;
   joinTeam: (code: string) => Promise<void>;
@@ -100,6 +107,7 @@ export const useApp = create<AppState>((set, get) => ({
   leaderboard: [],
   saves: typeof localStorage !== 'undefined' ? localSaves.all() : [],
   autoRun: false,
+  challengeBoard: [],
   seenTutorial: typeof localStorage !== 'undefined' ? localStorage.getItem('mission-control.tutorial') === '1' : false,
   compareDesign: null,
 
@@ -143,6 +151,86 @@ export const useApp = create<AppState>((set, get) => ({
     });
     set({ room, netStatus: 'offline', autoRun: false, modal: null });
     persistSolo(room);
+  },
+
+  startChallenge: (challenge, baseline) => {
+    const { playerId, playerName } = get();
+    const design = suggestBaseline(challenge.scenarioId, challenge.difficulty);
+    if (!baseline) {
+      design.orbitId = null;
+      design.launcherId = null;
+      design.instruments = [];
+      design.bus = {
+        structure: null, array: null, battery: null, adcs: null,
+        computer: null, comms: null, propulsion: null, thermal: null,
+      };
+    }
+    design.missionName = `${challenge.code} ${defaultMissionName(challenge.scenarioId)}`.slice(0, 30);
+    const room = createRoom({
+      mode: 'solo',
+      playerId,
+      playerName: playerName || 'Commander',
+      challenge,
+      design,
+    });
+    set({ room, netStatus: 'offline', autoRun: false, modal: null });
+    persistSolo(room);
+    void get().refreshChallengeBoard(challenge.code);
+  },
+
+  createChallengeTeam: async (challenge) => {
+    const { playerId, playerName } = get();
+    const net = new NetClient();
+    set({ net, netStatus: 'connecting', netError: null });
+    net.onState = (state) => get().applyRemote(state);
+    net.onStatus = (status, error) => set({ netStatus: status, netError: error ?? null });
+    try {
+      const design = suggestBaseline(challenge.scenarioId, challenge.difficulty);
+      design.orbitId = null;
+      design.launcherId = null;
+      design.instruments = [];
+      design.bus = {
+        structure: null, array: null, battery: null, adcs: null,
+        computer: null, comms: null, propulsion: null, thermal: null,
+      };
+      const state = await net.create({
+        playerId,
+        playerName: playerName || 'Commander',
+        challengeCode: challenge.code,
+        design,
+      });
+      set({ room: state, modal: null, chatOpen: true, autoRun: false });
+      persistSolo(null);
+      void get().refreshChallengeBoard(challenge.code);
+    } catch (e) {
+      set({ netStatus: 'error', netError: (e as Error).message });
+      net.close();
+      set({ net: null });
+      throw e;
+    }
+  },
+
+  enterChallengeCode: (code) => {
+    const c = challengeFromCode(code);
+    if (!c) {
+      get().toast('That challenge code is not valid. Try D261202 or a C-code from another crew.', 'bad');
+      return null;
+    }
+    return c;
+  },
+
+  refreshChallengeBoard: async (code) => {
+    try {
+      const res = await fetch(`/api/challenge/${encodeURIComponent(code)}`);
+      if (res.ok) {
+        const data = await res.json();
+        set({ challengeBoard: data.entries ?? [] });
+        return;
+      }
+    } catch {
+      /* offline — fall back to whatever local entries match */
+    }
+    set({ challengeBoard: localLeaderboard.all().filter((e) => e.challengeCode === code) });
   },
 
   resumeSolo: () => {
@@ -216,7 +304,7 @@ export const useApp = create<AppState>((set, get) => ({
       net.close();
     }
     if (room?.mode === 'solo') persistSolo(null);
-    set({ room: null, net: null, netStatus: 'offline', netError: null, autoRun: false, chatOpen: false, compareDesign: null });
+    set({ room: null, net: null, netStatus: 'offline', netError: null, autoRun: false, chatOpen: false, compareDesign: null, challengeBoard: [] });
   },
 
   dispatch: (action) => {
@@ -289,6 +377,7 @@ export const useApp = create<AppState>((set, get) => ({
       teamSize: room.players.length,
       crew: room.players.map((p) => p.name),
       sandbox: room.sandbox,
+      challengeCode: room.challenge?.code,
       at: Date.now(),
     };
     localLeaderboard.add(entry);
@@ -300,12 +389,18 @@ export const useApp = create<AppState>((set, get) => ({
       });
       if (res.ok) {
         const data = await res.json();
-        get().toast(`Logged to the mission board — rank #${data.rank}`, 'good');
+        get().toast(
+          room.challenge
+            ? `Challenge ${room.challenge.code} logged to the board.`
+            : `Logged to the mission board — rank #${data.rank}`,
+          'good',
+        );
       } else throw new Error('bad status');
     } catch {
       get().toast('Saved to your local mission board (server unreachable).', 'info');
     }
     await get().refreshLeaderboard();
+    if (room.challenge) await get().refreshChallengeBoard(room.challenge.code);
   },
 
   refreshSaves: () => set({ saves: localSaves.all() }),

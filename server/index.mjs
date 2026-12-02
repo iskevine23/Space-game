@@ -19,6 +19,8 @@ import {
   applyAction,
   makeRoomCode,
   systemMessage,
+  dailyChallenge,
+  challengeFromCode,
 } from './game.bundle.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,12 +96,34 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/leaderboard', (req, res) => {
-  const { scenario, difficulty } = req.query;
+  const { scenario, difficulty, challenge } = req.query;
   let list = leaderboard;
   if (scenario) list = list.filter((e) => e.scenarioId === scenario);
   if (difficulty) list = list.filter((e) => e.difficulty === difficulty);
+  if (challenge) list = list.filter((e) => e.challengeCode === String(challenge).toUpperCase());
   res.json({ entries: list.slice(0, 50) });
 });
+
+/* ---- competitive challenges ----------------------------------------
+   Challenge codes are self-describing (scenario + difficulty + seed), so
+   playing one needs no server state; only the scores are stored.        */
+app.get('/api/challenge/daily', (_req, res) => {
+  const challenge = dailyChallenge();
+  res.json({ challenge, entries: entriesForChallenge(challenge.code) });
+});
+
+app.get('/api/challenge/:code', (req, res) => {
+  const challenge = challengeFromCode(String(req.params.code));
+  if (!challenge) return res.status(400).json({ error: 'That challenge code is not valid.' });
+  res.json({ challenge, entries: entriesForChallenge(challenge.code) });
+});
+
+function entriesForChallenge(code) {
+  return leaderboard
+    .filter((e) => e.challengeCode === code)
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, 50);
+}
 
 app.post('/api/leaderboard', (req, res) => {
   const e = req.body;
@@ -117,6 +141,7 @@ app.post('/api/leaderboard', (req, res) => {
     teamSize: Math.max(1, Math.min(4, Number(e.teamSize) || 1)),
     crew: Array.isArray(e.crew) ? e.crew.slice(0, 4).map((c) => String(c).slice(0, 24)) : [],
     sandbox: Boolean(e.sandbox),
+    challengeCode: e.challengeCode ? String(e.challengeCode).toUpperCase().slice(0, 16) : undefined,
     at: Date.now(),
   };
   leaderboard = [entry, ...leaderboard].sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 400);
@@ -186,6 +211,7 @@ wss.on('connection', (ws) => {
             difficulty: msg.difficulty,
             sandbox: Boolean(msg.sandbox),
             design: msg.design,
+            challenge: msg.challengeCode ? challengeFromCode(String(msg.challengeCode)) : null,
           });
           rooms.set(code, { state, sockets: new Map([[playerId, ws]]), touched: Date.now() });
           ws.meta = { code, playerId };

@@ -10,6 +10,7 @@ import { OrbitDiagram } from '../../ui/OrbitDiagram';
 import { SpacecraftView } from '../../ui/SpacecraftView';
 import { formatMoney, formatDistance, suggestBaseline } from '../../core/derive';
 import type { RoleId } from '../../core/types';
+import { CreateChallenge } from '../../ui/ChallengePanel';
 
 export function ReviewPanel() {
   const room = useApp((s) => s.room);
@@ -139,6 +140,8 @@ export function ReviewPanel() {
           </div>
         </div>
       </Panel>
+
+      <CreateChallenge />
 
       <Panel className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -102,6 +102,7 @@ Every number in the interface has a `?` explaining the engineering behind it, an
   outages, budget reviews, conjunction warnings, dust storms, insertion underperformance and more
 - **3 difficulties** — Cadet (beginner/youth), Engineer (intermediate), Flight Director (expert)
 - **Sandbox mode** — effectively unlimited budget; physics still applies
+- **Competitive challenges** — a daily challenge plus shareable custom codes, ranked per challenge
 
 ---
 
@@ -160,13 +161,14 @@ src/core/          pure TypeScript, zero React/DOM — the entire game
   simulation.ts    seeded month-by-month flight, anomalies, failure paths
   scoring.ts       mission report, badges, lessons
   room.ts          the action reducer shared by solo and team play
+  challenge.ts     daily + custom competitive challenges, self-describing codes
   share.ts         design codes, local saves, leaderboard fallback
 
 src/state/         zustand store + WebSocket client
 src/ui/            design system, orbit diagram, spacecraft schematic, resource bar, crew panel, modals
 src/screens/       Home, Workspace (+ 7 phase panels), Flight deck, Debrief
 
-server/index.mjs   Express + ws: static client, authoritative team rooms, persistent leaderboard
+server/index.mjs   Express + ws: static client, team rooms, challenge boards, persistent leaderboard
 scripts/           build-server (esbuild bundle of src/core), dev launcher, tests
 ```
 
@@ -184,6 +186,8 @@ anomalies. Re-flying the same design uses a new seed — robustness means succee
 - `PORT` env var overrides the port (default 3000).
 - The leaderboard persists to `.data/leaderboard.json` (git-ignored). If the server is unreachable the client falls
   back to a local leaderboard, so the game never breaks.
+- Challenge endpoints: `GET /api/challenge/daily`, `GET /api/challenge/:code`. Scores post to `/api/leaderboard`
+  with an optional `challengeCode`; the global board and per-challenge boards read from the same store.
 
 ---
 

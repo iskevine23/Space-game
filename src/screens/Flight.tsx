@@ -98,6 +98,11 @@ export function FlightDeck() {
             <Meter value={sim.month} max={sim.totalMonths} color={statusColor} height={5} />
           </div>
           <Chip color="#a78bfa">{yearsFlown} yr flown</Chip>
+          {room.challenge && (
+            <Chip color="#fbbf24" className="hidden md:inline-flex" title={`Challenge seed ${room.challenge.seed} is fixed for every crew`}>
+              🏆 {room.challenge.code}
+            </Chip>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-none">

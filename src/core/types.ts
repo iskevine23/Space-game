@@ -385,6 +385,8 @@ export interface RoomState {
   code: string;
   mode: 'solo' | 'team';
   sandbox: boolean;
+  /** When set, the objective, difficulty and random seed are fixed for fair competition. */
+  challenge: import('./challenge').Challenge | null;
   hostId: string;
   players: Player[];
   phase: Phase;
@@ -429,5 +431,7 @@ export interface LeaderboardEntry {
   teamSize: number;
   crew: string[];
   sandbox: boolean;
+  /** Set when the mission was flown as a competitive challenge. */
+  challengeCode?: string;
   at: number;
 }

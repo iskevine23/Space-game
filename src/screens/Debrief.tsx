@@ -12,6 +12,7 @@ import { Panel, SectionTitle, Chip, Meter, Ring, Sparkline, InfoTip } from '../u
 import { OrbitDiagram } from '../ui/OrbitDiagram';
 import { SpacecraftView } from '../ui/SpacecraftView';
 import { formatMoney } from '../core/derive';
+import { ChallengeBoard } from '../ui/ChallengePanel';
 
 const GRADE_COLOR: Record<string, string> = {
   S: '#fbbf24', A: '#34d399', B: '#38bdf8', C: '#a78bfa', D: '#fb923c', E: '#f87171', F: '#f87171',
@@ -98,6 +99,7 @@ export function Debrief() {
                 <h1 className="text-[24px] font-bold text-slate-50 tracking-tight">{report.title}</h1>
                 <Chip color={diff.color}>{diff.name}</Chip>
                 {roomS.sandbox && <Chip color="#34d399">sandbox</Chip>}
+                {roomS.challenge && <Chip color="#fbbf24">🏆 challenge {roomS.challenge.code}</Chip>}
                 {roomS.players.length > 1 && <Chip color="#a78bfa"><Users size={10} /> {roomS.players.length} crew</Chip>}
               </div>
               <p className="text-[13px] text-slate-300 mt-2 leading-relaxed max-w-2xl">{report.summary}</p>
@@ -268,6 +270,17 @@ export function Debrief() {
           </Panel>
         </div>
 
+        {/* ---------- challenge standings ---------- */}
+        {roomS.challenge && (
+          <Panel className="p-4">
+            <ChallengeBoard code={roomS.challenge.code} />
+            <p className="text-[11.5px] text-slate-500 mt-3 leading-relaxed">
+              Everyone on this board flew {roomS.challenge.code}: the same objective, budget and random seed. Re-flying
+              keeps the seed fixed, so improvements come from your engineering rather than from luck.
+            </p>
+          </Panel>
+        )}
+
         {/* ---------- next actions ---------- */}
         <Panel className="p-4">
           <SectionTitle title="Fly again" sub="The best way to learn the trade-offs is to change one thing and re-fly the same mission." />
@@ -289,8 +302,9 @@ export function Debrief() {
             </button>
           </div>
           <p className="text-[11.5px] text-slate-500 mt-3 leading-relaxed">
-            Re-flying uses a new random seed, so the anomalies will differ — that is the point. A robust design succeeds
-            across many different missions, not just one lucky flight.
+            {roomS.challenge
+              ? `This is challenge ${roomS.challenge.code}, so re-flying keeps the same seed — conditions are identical and only your design changes.`
+              : 'Re-flying uses a new random seed, so the anomalies will differ — that is the point. A robust design succeeds across many different missions, not just one lucky flight.'}
           </p>
         </Panel>
         <div className="h-4" />

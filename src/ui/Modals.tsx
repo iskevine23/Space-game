@@ -9,6 +9,8 @@ import { Modal, Panel, Chip, Segmented, Empty } from './primitives';
 import { SCENARIOS, DIFFICULTIES, ROLES, scenarioById, difficultyConfig } from '../core/scenarios';
 import { derive, autoFly, buildReport, encodeDesign, decodeDesign, suggestBaseline, formatMoney, formatRate } from '../core';
 import { createRoom } from '../core/room';
+import { CreateChallenge, ChallengeBoard } from './ChallengePanel';
+import { dailyChallenge } from '../core/challenge';
 
 export function Modals() {
   const modal = useApp((s) => s.modal);
@@ -253,8 +255,12 @@ function GlossaryModal({ open, onClose }: { open: boolean; onClose: () => void }
 function LeaderboardModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const leaderboard = useApp((s) => s.leaderboard);
   const refresh = useApp((s) => s.refreshLeaderboard);
+  const room = useApp((s) => s.room);
   const [scenario, setScenario] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
+  const [tab, setTab] = useState<'all' | 'challenge'>('all');
+  const today = useMemo(() => dailyChallenge(), []);
+  const challengeCode = room?.challenge?.code ?? today.code;
   useEffect(() => {
     if (open) void refresh();
   }, [open, refresh]);
@@ -270,6 +276,20 @@ function LeaderboardModal({ open, onClose }: { open: boolean; onClose: () => voi
       width="max-w-3xl"
       footer={<button className="btn btn-sm" onClick={() => void refresh()}>Refresh</button>}
     >
+      <div className="mb-3">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: 'all', label: 'All missions' },
+            { id: 'challenge', label: room?.challenge ? `Challenge ${room.challenge.code}` : `Daily ${today.code}` },
+          ]}
+        />
+      </div>
+      {tab === 'challenge' ? (
+        <ChallengeBoard code={challengeCode} />
+      ) : (
+      <>
       <div className="flex flex-wrap gap-2 mb-3">
         <select value={scenario} onChange={(e) => setScenario(e.target.value)} className="w-auto">
           <option value="all">All scenarios</option>
@@ -311,6 +331,8 @@ function LeaderboardModal({ open, onClose }: { open: boolean; onClose: () => voi
             );
           })}
         </div>
+      )}
+      </>
       )}
     </Modal>
   );
@@ -421,6 +443,7 @@ function ShareModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             {copied === 'summary' ? <Check size={13} /> : <Copy size={13} />} Copy summary
           </button>
         </div>
+        <CreateChallenge />
         {room.mode === 'team' && (
           <div className="panel-flat p-3 border-sky-500/30">
             <div className="label mb-2">Team invite link</div>

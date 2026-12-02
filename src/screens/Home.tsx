@@ -9,6 +9,7 @@ import { SCENARIOS, DIFFICULTIES, scenarioById } from '../core/scenarios';
 import { ORBITS } from '../core/orbits';
 import { Panel, Chip, Segmented, SectionTitle, InfoTip } from '../ui/primitives';
 import { OrbitDiagram } from '../ui/OrbitDiagram';
+import { ChallengeCard } from '../ui/ChallengePanel';
 import { SpacecraftView } from '../ui/SpacecraftView';
 import { suggestBaseline, formatMoney } from '../core/derive';
 import { difficultyConfig } from '../core/scenarios';
@@ -195,6 +196,11 @@ export function Home() {
             </Panel>
           </motion.div>
         )}
+
+        {/* ---------- competitive challenge ---------- */}
+        <div className="mt-8">
+          <ChallengeCard />
+        </div>
 
         {/* ---------- setup ---------- */}
         <div className="mt-8 grid lg:grid-cols-[1fr_360px] gap-4">

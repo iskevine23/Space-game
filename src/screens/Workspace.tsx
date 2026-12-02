@@ -9,7 +9,7 @@ import { useApp, useDerived } from '../state/store';
 import { PHASE_ORDER } from '../core/derive';
 import { scenarioById, roleMeta } from '../core/scenarios';
 import { orbitById } from '../core/orbits';
-import { Panel } from '../ui/primitives';
+import { Panel, Chip } from '../ui/primitives';
 import { ResourceBar } from '../ui/ResourceBar';
 import { CrewPanel, CrewAvatars } from '../ui/CrewPanel';
 import { ReadinessPill } from '../ui/ChecksList';
@@ -111,6 +111,11 @@ export function Workspace() {
         </nav>
 
         <div className="flex items-center gap-1.5 flex-none">
+          {room.challenge && (
+            <Chip color="#fbbf24" className="hidden sm:inline-flex" title={`Competitive challenge — objective, difficulty and seed ${room.challenge.seed} are locked`}>
+              🏆 {room.challenge.code}
+            </Chip>
+          )}
           <div className="hidden lg:block">
             <ReadinessPill blockers={d.blockers} warnings={d.warnings} />
           </div>

@@ -2,6 +2,7 @@ export * from './types';
 export * from './orbits';
 export * from './hardware';
 export * from './scenarios';
+export * from './challenge';
 export * from './events';
 export * from './derive';
 export * from './simulation';
