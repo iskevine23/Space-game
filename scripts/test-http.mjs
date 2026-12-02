@@ -11,6 +11,8 @@ const BASE = process.argv[2] || process.env.MC_TEST_URL || 'http://127.0.0.1:300
 
 let pass = 0;
 let fail = 0;
+const CI = Boolean(process.env.GITHUB_ACTIONS);
+
 function ok(cond, label) {
   if (cond) {
     pass++;
@@ -18,8 +20,23 @@ function ok(cond, label) {
   } else {
     fail++;
     console.log(`  ✗ ${label}`);
+    // Surface failures as GitHub annotations so they are readable from the
+    // checks API even when raw log download is unavailable.
+    if (CI) console.log(`::error title=HTTP suite::FAILED: ${label}`);
   }
 }
+
+// An unexpected throw would otherwise vanish into an opaque exit code.
+process.on('uncaughtException', (e) => {
+  console.log(`  ✗ unexpected error: ${e?.message}`);
+  if (CI) console.log(`::error title=HTTP suite::CRASH: ${e?.stack?.slice(0, 600)}`);
+  process.exit(1);
+});
+process.on('unhandledRejection', (e) => {
+  console.log(`  ✗ unhandled rejection: ${e?.message ?? e}`);
+  if (CI) console.log(`::error title=HTTP suite::REJECTION: ${String(e?.stack ?? e).slice(0, 600)}`);
+  process.exit(1);
+});
 
 async function post(msg) {
   const res = await fetch(`${BASE}/api/room`, {
@@ -199,4 +216,5 @@ const badCode = await fetch(`${BASE}/api/challenge/D261399`);
 ok(badCode.status === 400, 'impossible challenge date rejected');
 
 console.log(`\n${fail === 0 ? '✅ PASS' : '❌ FAIL'} — ${pass} passed, ${fail} failed\n`);
+if (CI) console.log(`::notice title=HTTP suite::${pass} passed, ${fail} failed against ${BASE}`);
 process.exit(fail === 0 ? 0 : 1);
