@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live_url:
+        description: 'Optional deployed base URL to test the durable Supabase path against'
+        required: false
+        default: ''
+
+jobs:
+  test:
+    name: Core, UI and HTTP suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Typecheck and build
+        run: npm run build
+      - name: Start server
+        run: |
+          node server/index.mjs &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "server did not start"; exit 1
+      - name: Run all suites
+        run: npm test
+
+  live:
+    name: Live deployment (durable storage)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.live_url != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Probe storage connectivity
+        run: |
+          curl -sf "${{ inputs.live_url }}/api/health?probe=1" | tee health.json
+          node -e "const h=require('./health.json');if(!h.probe?.reachable){console.error('storage unreachable:',h.probe);process.exit(1)}console.log('storage:',h.storage,'reachable')"
+      - name: Run HTTP suite against the deployment
+        run: node scripts/test-http.mjs "${{ inputs.live_url }}"
