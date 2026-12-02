@@ -1,0 +1,39 @@
+{
+  "name": "mission-control-space-game",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Space Mission Design Game \u2014 design, resource-manage and simulate a complete space mission solo or with a team of up to four.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-server.mjs",
+    "build:server": "node scripts/build-server.mjs",
+    "start": "node server/index.mjs",
+    "preview": "node server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-core.mjs && node scripts/smoke.mjs",
+    "test:core": "node scripts/test-core.mjs",
+    "test:ui": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "express": "^4.22.3",
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.23.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.7",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "jsdom": "^25.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
