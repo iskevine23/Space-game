@@ -171,7 +171,7 @@ src/screens/       Home, Workspace (+ 7 phase panels), Flight deck, Debrief
 server/index.mjs   Express + ws: static client, team rooms, WebSocket transport
 server/api.mjs     runtime-agnostic HTTP handlers (shared by Express and Vercel)
 server/store.mjs   storage drivers: Supabase (durable) or local file
-api/[...route].mjs Vercel serverless entry point → server/api.mjs
+api/*.mjs          Vercel serverless entry points → server/api.mjs
 scripts/           build-server (esbuild bundle of src/core), dev launcher, tests
 ```
 
@@ -228,8 +228,9 @@ notify pgrst, 'reload config';
 
 ### Deployment
 
-**Vercel (public URL).** `vercel.json` builds the client to `dist` and serves `api/[...route].mjs` as a serverless
-function. Set `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` and `MC_HTTP_ONLY=1` in the project's environment variables.
+**Vercel (public URL).** `vercel.json` builds the client to `dist` and serves the files under `api/` as serverless
+functions. Each is a two-line wrapper around the shared router; explicit route files are used rather than a single
+catch-all, which does not reliably match nested paths such as `/api/challenge/daily`. Set `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` and `MC_HTTP_ONLY=1` in the project's environment variables.
 Serverless cannot hold WebSockets, so `MC_HTTP_ONLY` makes the server advertise the HTTP transport only.
 
 **Any Node host.** `npm run build && npm start` serves client, API and WebSocket on `PORT` (default 3000). It binds
