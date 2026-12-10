@@ -187,11 +187,12 @@ export async function roomCommand(msg) {
     const res = await store.mutateRoom(code, (state, presence) => {
       const reaped = reap(state, presence, now, playerId);
       const after = applyAction(reaped.state, { ...msg.action, playerId });
-      const dirty = reaped.changed || after !== reaped.state;
-      return { state: after, presence: { ...presence, [playerId]: now }, dirty };
+      const accepted = after !== reaped.state;
+      const dirty = reaped.changed || accepted;
+      return { state: after, presence: { ...presence, [playerId]: now }, dirty, accepted };
     }, now);
     if (!res) return bad('That room no longer exists.', 404);
-    return ok({ t: 'state', state: res.state, version: res.version });
+    return ok({ t: 'state', state: res.state, version: res.version, accepted: res.accepted !== false });
   }
 
   if (t === 'poll' || t === 'sync') {

@@ -132,6 +132,11 @@ mount(document.getElementById('root'));
 await wait(120);
 assert(txt().includes('MISSION'), 'home screen renders');
 assert(txt().includes('Space Apps Challenge'), 'challenge context shown');
+await click('Light mode');
+assert(document.documentElement.dataset.theme === 'light', 'light mode toggle applies the light theme');
+assert(localStorage.getItem('mission-control.theme') === 'light', 'theme preference persists in this browser');
+await click('Dark mode');
+assert(document.documentElement.dataset.theme === 'dark', 'dark mode toggle restores the dark theme');
 
 // pick a scenario + start from a baseline so every phase has real content
 await click('Climate Watch Observatory');
