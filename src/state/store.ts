@@ -183,7 +183,10 @@ export const useApp = create<AppState>((set, get) => ({
     const net = new NetClient();
     set({ net, netStatus: 'connecting', netError: null });
     net.onState = (state) => get().applyRemote(state);
-    net.onStatus = (status, error) => set({ netStatus: status, netError: error ?? null });
+    net.onStatus = (status, error) => {
+      set({ netStatus: status, netError: error ?? null });
+      if (error?.startsWith('Change not applied.')) get().toast(error, 'bad');
+    };
     try {
       const design = suggestBaseline(challenge.scenarioId, challenge.difficulty);
       design.orbitId = null;
@@ -251,7 +254,10 @@ export const useApp = create<AppState>((set, get) => ({
     const net = new NetClient();
     set({ net, netStatus: 'connecting', netError: null });
     net.onState = (state) => get().applyRemote(state);
-    net.onStatus = (status, error) => set({ netStatus: status, netError: error ?? null });
+    net.onStatus = (status, error) => {
+      set({ netStatus: status, netError: error ?? null });
+      if (error?.startsWith('Change not applied.')) get().toast(error, 'bad');
+    };
     try {
       const design = suggestBaseline(scenarioId, difficulty);
       design.orbitId = null;
@@ -284,7 +290,10 @@ export const useApp = create<AppState>((set, get) => ({
     const net = new NetClient();
     set({ net, netStatus: 'connecting', netError: null });
     net.onState = (state) => get().applyRemote(state);
-    net.onStatus = (status, error) => set({ netStatus: status, netError: error ?? null });
+    net.onStatus = (status, error) => {
+      set({ netStatus: status, netError: error ?? null });
+      if (error?.startsWith('Change not applied.')) get().toast(error, 'bad');
+    };
     try {
       const state = await net.join({ code: code.toUpperCase().trim(), playerId, playerName: playerName || 'Specialist' });
       set({ room: state, modal: null, chatOpen: true, autoRun: false });

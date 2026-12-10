@@ -290,6 +290,10 @@ class HttpTransport implements Transport {
       )
       .then((data: any) => {
         this.failures = 0;
+        if (data.accepted === false) {
+          this.onStatus('online', 'Change not applied. Check that your crew role owns this area, then try again.');
+          return;
+        }
         this.accept(data.state as RoomState, data.version);
       })
       .catch((e: Error) => this.onStatus('online', e.message));

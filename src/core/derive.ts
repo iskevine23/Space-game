@@ -408,7 +408,7 @@ export function derive(design: Design, sandbox = false): Derived {
         id: `inst-${e.inst.id}`,
         label: `${e.inst.name} performance`,
         status: worst < 0.3 ? 'fail' : 'warn',
-        detail: `${(worst * 100).toFixed(0)}% effective. ${e.issues[0] ?? ''}`,
+        detail: `${(worst * 100).toFixed(0)}% effective. ${e.issues.join(' ')}`,
         teach: e.inst.teach,
         role: 'science',
       });

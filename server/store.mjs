@@ -235,16 +235,16 @@ export async function mutateRoom(code, mutator, now = Date.now()) {
     if (!row) return null;
     const next = mutator(row.state, row.presence ?? {}, now);
     if (!next) return { state: row.state, version: row.version, changed: false };
-    if (!next.dirty) return { state: next.state, version: row.version, changed: false };
+    if (!next.dirty) return { ...next, version: row.version, changed: false };
 
     if (isDurable) {
       const ok = await sbCasRoom(code, row.version, next.state, next.presence);
-      if (ok) return { state: next.state, version: row.version + 1, changed: true };
+      if (ok) return { ...next, state: next.state, version: row.version + 1, changed: true };
     } else {
       const cur = memRooms.get(code);
       if (cur && cur.version === row.version) {
         memRooms.set(code, { state: next.state, presence: next.presence, version: row.version + 1 });
-        return { state: next.state, version: row.version + 1, changed: true };
+        return { ...next, state: next.state, version: row.version + 1, changed: true };
       }
     }
     await new Promise((r) => setTimeout(r, 25 * (attempt + 1)));

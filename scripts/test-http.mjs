@@ -85,6 +85,7 @@ ok(own.body.state.design.bus.structure === 'struct-alu', 'engineer edits own bus
 
 const denied = await act(code, eng, { type: 'patchDesign', patch: { orbitId: 'sso-600' } });
 ok(denied.body.state.design.orbitId !== 'sso-600', 'engineer cannot change the architect\'s orbit');
+ok(denied.body.accepted === false, 'server explicitly reports a role-blocked edit');
 
 const allowed = await act(code, arch, { type: 'patchDesign', patch: { orbitId: 'sso-600' } });
 ok(allowed.body.state.design.orbitId === 'sso-600', 'architect sets the orbit');

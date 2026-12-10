@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Moon, Sun, X } from 'lucide-react';
 import { useApp } from './state/store';
 import { Starfield } from './ui/Starfield';
 import { Home } from './screens/Home';
@@ -48,6 +48,22 @@ export default function App() {
   const dismissToast = useApp((s) => s.dismissToast);
   const seenTutorial = useApp((s) => s.seenTutorial);
   const setModal = useApp((s) => s.setModal);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('mission-control.theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('mission-control.theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
 
   useEffect(() => {
     if (!room && !seenTutorial) {
@@ -95,6 +111,18 @@ export default function App() {
       </ErrorBoundary>
 
       <Modals />
+
+      <button
+        type="button"
+        className="btn btn-sm theme-toggle"
+        aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        aria-pressed={theme === 'light'}
+        title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+      >
+        {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+        <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+      </button>
 
       {/* toasts */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2 pointer-events-none px-3">

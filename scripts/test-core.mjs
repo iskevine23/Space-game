@@ -87,6 +87,23 @@ console.table(summary);
 
 /* ---------- 4. trade-offs actually bite ---------- */
 const base = suggestBaseline('wildfire', 'engineer');
+
+// Readiness checks must be derived from the live design selections, not stale snapshots.
+const emptyLauncher = { ...base, launcherId: null };
+check(derive(emptyLauncher).checks.some((c) => c.id === 'launcher'), 'missing-launcher check appears when no vehicle is selected');
+check(!derive({ ...emptyLauncher, launcherId: LAUNCHERS[0].id }).checks.some((c) => c.id === 'launcher'), 'selecting a vehicle clears the missing-launcher check');
+const telescopeLeo = derive({ ...base, orbitId: 'sso-600', instruments: ['telescope'], bus: { ...base.bus, thermal: 'therm-cryo' } });
+const telescopeMars = derive({ ...base, orbitId: 'mars', instruments: ['telescope'], bus: { ...base.bus, thermal: 'therm-cryo' } });
+check(telescopeLeo.checks.find((c) => c.id === 'inst-telescope')?.detail.includes('only works from deep, geo, mars'), 'telescope orbit limitation is reported alongside pointing limitations');
+check(!telescopeMars.checks.find((c) => c.id === 'inst-telescope')?.detail.includes('only works from deep, geo, mars'), 'compatible orbit removes the telescope orbit limitation');
+const marsWrong = derive({ ...base, scenarioId: 'mars-relay', orbitId: 'sso-600' });
+const marsRight = derive({ ...base, scenarioId: 'mars-relay', orbitId: 'mars' });
+check(marsWrong.checks.some((c) => c.id === 'scenario-orbit'), 'Mars objective flags a non-Mars orbit');
+check(!marsRight.checks.some((c) => c.id === 'scenario-orbit'), 'Mars objective check clears when Mars orbit is selected');
+const lowPower = derive({ ...base, bus: { ...base.bus, array: 'array-small' } });
+const highPower = derive({ ...base, bus: { ...base.bus, array: 'array-ultra' } });
+check(lowPower.checks.find((c) => c.id === 'power')?.detail !== highPower.checks.find((c) => c.id === 'power')?.detail, 'power balance detail recalculates when the array changes');
+
 const withRadar = { ...base, instruments: [...base.instruments, 'sar'] };
 const a = derive(base, false), b = derive(withRadar, false);
 check(b.massKg > a.massKg, 'adding radar increases mass');
